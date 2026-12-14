@@ -1,0 +1,884 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>AutoWriteDraw Studio · 手绘白板与绘本视频工作台</title>
+  <link rel="stylesheet" href="/static/styles.css?v=7">
+</head>
+<body>
+  <!-- ==================== 顶部工作台导航 ==================== -->
+  <header class="topbar">
+    <div class="brand" id="brandHome" title="回到新建与风格页">
+      <span class="brand-mark" aria-hidden="true">✎</span>
+      <div class="brand-text">
+        <span class="brand-name">AutoWriteDraw</span>
+        <span class="brand-sub">Studio</span>
+      </div>
+    </div>
+
+    <!-- 4 步进度向导 -->
+    <nav class="stepper" id="mainTabs" aria-label="制作步骤">
+      <button class="step-tab active" data-tab="setup">
+        <span class="step-num">1</span>
+        <span class="step-label">创建与风格</span>
+      </button>
+      <span class="step-sep" aria-hidden="true">›</span>
+      <button class="step-tab" data-tab="storyboard">
+        <span class="step-num">2</span>
+        <span class="step-label">分镜与配图</span>
+        <span class="step-pill hidden" id="stepBadgeStoryboard"></span>
+      </button>
+      <span class="step-sep" aria-hidden="true">›</span>
+      <button class="step-tab" data-tab="editor">
+        <span class="step-num">3</span>
+        <span class="step-label">区域微调</span>
+      </button>
+      <span class="step-sep" aria-hidden="true">›</span>
+      <button class="step-tab" data-tab="export">
+        <span class="step-num">4</span>
+        <span class="step-label">渲染导出</span>
+        <span class="step-pill hidden" id="stepBadgeExport"></span>
+      </button>
+    </nav>
+
+    <div class="top-right">
+      <div class="project-switch">
+        <select id="projectPicker" title="切换已有项目">
+          <option value="">切换已有项目…</option>
+        </select>
+        <button id="refreshProjectsBtn" class="icon-btn" title="刷新项目列表" aria-label="刷新项目列表">↻</button>
+      </div>
+      <button id="openSettingsBtn" class="btn soft settings-btn" title="配置 Antigravity CLI / Claude CLI / API Key / 声音厂商">
+        <span class="dot-status" id="settingsReadyDot"></span>
+        <span>模型配置</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ==================== 悬浮任务进度胶囊 ==================== -->
+  <div id="jobBanner" class="job-banner hidden" role="status" aria-live="polite">
+    <div class="job-banner-inner">
+      <div class="job-left">
+        <span id="jobSpinner" class="spinner"></span>
+        <span id="jobBadge" class="badge">运行中</span>
+        <span id="jobElapsed" class="elapsed">00:00</span>
+        <span id="jobMessage" class="job-msg">准备中…</span>
+      </div>
+      <div class="job-right">
+        <span id="jobPct" class="job-pct">0%</span>
+        <div class="progress-track">
+          <div id="jobProgressBar" class="progress-fill" style="width: 0%"></div>
+        </div>
+        <button id="jobCloseBtn" class="icon-btn sm hidden" title="关闭提示" aria-label="关闭">✕</button>
+      </div>
+    </div>
+  </div>
+
+  <main class="workspace">
+    <!-- ==================== TAB 1: 创建与风格 ==================== -->
+    <section id="tab-setup" class="panel active">
+      <div class="setup-grid">
+        <!-- 左侧：悬浮固定的精简创作卡片 -->
+        <div class="card form-card sticky-col">
+          <div class="card-head">
+            <h2>新建手绘视频项目</h2>
+            <p class="muted">选好素材与画风，即可创建分镜或一键出片</p>
+          </div>
+
+          <!-- 三选一素材来源 -->
+          <div class="seg-tabs" id="sourceModeTabs" role="tablist">
+            <button type="button" class="seg-btn active" data-mode="book">📚 绘本 / 漫画</button>
+            <button type="button" class="seg-btn" data-mode="script">✍️ 口播文案</button>
+            <button type="button" class="seg-btn" data-mode="files">🎙️ 音频 + SRT</button>
+          </div>
+
+          <form id="createProjectForm" class="stack">
+            <input type="hidden" id="inSourceMode" value="book">
+
+            <label class="field">
+              <span class="field-label">项目标题 / 书名 <em class="req">*</em></span>
+              <input type="text" id="inTitle" required placeholder="例如：Too Big Too Small 或 3分钟看懂大模型">
+            </label>
+
+            <!-- 模式 A: 整本绘本 / 漫画 -->
+            <div id="bookBox" class="mode-box">
+              <div class="dropzone" id="bookDropzone">
+                <input type="file" id="inBookFiles" class="drop-input" multiple accept=".pdf,.cbz,.zip,image/*">
+                <div class="drop-icon">📄</div>
+                <div class="drop-title">点击选择或拖入 PDF / CBZ / ZIP / 书页图片</div>
+                <div class="drop-sub" id="bookFileSummary">支持整本儿童绘本、漫画书或多选书页图</div>
+              </div>
+
+              <div class="row-2">
+                <label class="field">
+                  <span class="field-label">书籍类型</span>
+                  <select id="inBookType">
+                    <option value="picturebook">儿童绘本</option>
+                    <option value="comic">漫画书（自动分格）</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">画面模式</span>
+                  <select id="inBookMode">
+                    <option value="original">原书直绘（保留原插画）</option>
+                    <option value="redraw">用右侧画风统一重绘</option>
+                  </select>
+                </label>
+              </div>
+
+              <div class="row-2">
+                <label class="field">
+                  <span class="field-label">讲故事口吻</span>
+                  <select id="inNarratorStyle">
+                    <option value="bedtime">儿童睡前故事风</option>
+                    <option value="comic">漫画说书演绎风</option>
+                    <option value="bilingual">中英双语启蒙风</option>
+                    <option value="explainer">清晰故事解说风</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">试跑页数（0 = 全本）</span>
+                  <input type="number" id="inMaxPages" value="0" min="0" max="200">
+                </label>
+              </div>
+
+              <div class="check-row">
+                <label class="inline-check"><input type="checkbox" id="inMultiVoice" checked> 多角色分饰配音</label>
+                <label class="inline-check"><input type="checkbox" id="inSplitSpreads"> 双页扫描对半拆页</label>
+              </div>
+            </div>
+
+            <!-- 模式 B: 纯文案 -->
+            <div id="scriptBox" class="mode-box hidden">
+              <label class="field">
+                <span class="field-label">口播文案（自动配音、字幕与分幕） <em class="req">*</em></span>
+                <textarea id="inScript" rows="6" placeholder="粘贴你的科普解说词或故事文案…"></textarea>
+              </label>
+
+              <div class="row-2">
+                <label class="field">
+                  <span class="field-label">配音引擎</span>
+                  <select id="inTtsProvider">
+                    <option value="edge">Edge-TTS（免费）</option>
+                    <option value="openai">OpenAI / 兼容语音</option>
+                    <option value="none">暂不配音</option>
+                  </select>
+                </label>
+                <label class="field">
+                  <span class="field-label">配音音色</span>
+                  <select id="inTtsVoicePreset">
+                    <option value="zh-CN-YunxiNeural">云希 · 阳光男声（科普推荐）</option>
+                    <option value="zh-CN-XiaoxiaoNeural">晓晓 · 温暖女声（故事推荐）</option>
+                    <option value="zh-CN-XiaoyiNeural">晓伊 · 清甜活力女声</option>
+                    <option value="zh-CN-YunjianNeural">云健 · 沉稳纪录片男声</option>
+                    <option value="zh-CN-YunyangNeural">云扬 · 专业新闻播音</option>
+                    <option value="en-US-JennyNeural">Jenny · 英文自然女声</option>
+                    <option value="en-US-GuyNeural">Guy · 英文自然男声</option>
+                    <option value="__custom__">自定义音色 ID…</option>
+                  </select>
+                </label>
+              </div>
+              <label class="field hidden" id="customVoiceWrap">
+                <span class="field-label">自定义音色 ID</span>
+                <input type="text" id="inTtsVoice" value="zh-CN-YunxiNeural" placeholder="例如 zh-CN-YunxiNeural">
+              </label>
+            </div>
+
+            <!-- 模式 C: 导入音频 + SRT -->
+            <div id="filesBox" class="mode-box hidden">
+              <div class="row-2">
+                <div class="dropzone compact-drop" id="audioDropzone">
+                  <input type="file" id="inAudioFile" class="drop-input" accept="audio/*">
+                  <div class="drop-icon">🎵</div>
+                  <div class="drop-title">配音音频</div>
+                  <div class="drop-sub" id="audioFileSummary">.mp3 / .wav</div>
+                </div>
+                <div class="dropzone compact-drop" id="srtDropzone">
+                  <input type="file" id="inSrtFile" class="drop-input" accept=".srt">
+                  <div class="drop-icon">💬</div>
+                  <div class="drop-title">字幕文件</div>
+                  <div class="drop-sub" id="srtFileSummary">.srt 时间轴</div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 生图后端与画幅 -->
+            <div class="row-2">
+              <label class="field">
+                <span class="field-label">生图后端</span>
+                <select id="inProvider">
+                  <option value="agy">Antigravity CLI (agy · 免 Key)</option>
+                  <option value="claude-svg">Claude CLI (矢量手绘 SVG)</option>
+                  <option value="gemini" selected>Gemini API</option>
+                  <option value="openai">OpenAI / 兼容接口</option>
+                  <option value="comfyui">本地 ComfyUI</option>
+                </select>
+              </label>
+              <label class="field">
+                <span class="field-label">画幅比例</span>
+                <select id="inRatio">
+                  <option value="16:9">16:9 横屏视频</option>
+                  <option value="9:16">9:16 竖屏短视频</option>
+                  <option value="1:1">1:1 方形</option>
+                  <option value="4:3">4:3 绘本宽屏</option>
+                </select>
+              </label>
+            </div>
+
+            <!-- 当前已选画风预览条 -->
+            <div class="selected-style-bar" id="selectedStyleBar">
+              <img id="selectedStyleThumb" src="" alt="" class="hidden">
+              <div class="selected-style-info">
+                <span class="muted tiny-label">当前锁定画风 · 点击右侧画廊切换</span>
+                <div class="selected-style-title">
+                  <b id="selectedStyleLabel">FB-001</b>
+                  <span id="selectedStyleSub" class="muted"></span>
+                </div>
+              </div>
+              <input type="hidden" id="inStyleId" value="FB-001">
+            </div>
+
+            <!-- 折叠高级选项 -->
+            <details class="adv-box">
+              <summary>更多设置（配音厂商 / 阅读方向 / 配色版式）</summary>
+              <div class="adv-inner stack">
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">书籍配音厂商</span>
+                    <select id="inBookTtsProvider">
+                      <option value="edge">Edge-TTS（免费多角色）</option>
+                      <option value="openai">OpenAI / 兼容网关</option>
+                      <option value="elevenlabs">ElevenLabs</option>
+                      <option value="minimax">MiniMax Speech</option>
+                      <option value="http">自定义 HTTP 网关</option>
+                      <option value="none">暂不配音</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">旁白主音色</span>
+                    <input type="text" id="inBookTtsVoice" value="zh-CN-XiaoxiaoNeural">
+                  </label>
+                </div>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">阅读方向</span>
+                    <select id="inReadingOrder">
+                      <option value="ltr">从左到右（绘本/国漫）</option>
+                      <option value="rtl">从右到左（日漫）</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">每幕目标秒数（文案模式）</span>
+                    <input type="number" id="inTargetSec" value="18" min="5" max="60">
+                  </label>
+                </div>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">主题配色（可选）</span>
+                    <select id="inColorId">
+                      <option value="">沿用画风默认配色</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">构图版式（可选）</span>
+                    <select id="inLayoutId">
+                      <option value="">自由白板构图</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">自定义每页文案（可选，多页用一行 --- 分隔）</span>
+                  <textarea id="inBookPageScripts" rows="2" placeholder="留空则自动读取 PDF 原文或用视觉模型看图串讲"></textarea>
+                </label>
+              </div>
+            </details>
+
+            <!-- 主操作区 -->
+            <div class="primary-actions">
+              <button type="submit" class="btn lg">仅创建分镜</button>
+              <button type="button" id="createAndRunBtn" class="btn primary lg">✦ 创建并一键出片</button>
+            </div>
+          </form>
+        </div>
+
+        <!-- 右侧：自然流式舒展画廊（告别双滚动条） -->
+        <div class="card gallery-card">
+          <div class="gallery-head">
+            <div class="gallery-title-row">
+              <div>
+                <h2>画风灵感库 <span id="styleTotal" class="muted"></span></h2>
+                <p class="muted">优先推荐 <span class="tier-pill tier-S">S 级</span> <span class="tier-pill tier-A">A 级</span> 清晰墨线画风，手绘动态绘制效果最自然</p>
+              </div>
+            </div>
+
+            <!-- 绘本原书直绘模式的贴心提示条 -->
+            <div id="originalBookHint" class="info-callout">
+              <span>💡 当前左侧为「绘本 · 原书直绘」模式，将直接保留原书插画，无需挑选重绘画风；如需用这里的画风统一重绘整本书，请将左侧画面模式切为「用右侧画风统一重绘」。</span>
+            </div>
+
+            <div class="gallery-filters">
+              <div class="search-wrap">
+                <span class="search-ico" aria-hidden="true">⌕</span>
+                <input type="search" id="styleSearch" placeholder="搜索作者、关键词或编号（如 FA-001、水彩、绘本）…">
+              </div>
+              <select id="styleGroupFilter">
+                <option value="">全部分类</option>
+                <option value="FA">FA 社论涂鸦</option>
+                <option value="FB">FB 经典绘本</option>
+                <option value="FC">FC 现代平面</option>
+                <option value="FD">FD 日本插画</option>
+                <option value="FE">FE 新国风</option>
+                <option value="FG">FG 动漫赛璐璐</option>
+                <option value="FF">FF 3D黏土纸雕</option>
+                <option value="FH">FH 综合媒介</option>
+                <option value="FI">FI 写实摄影</option>
+              </select>
+              <select id="styleTierFilter">
+                <option value="A">推荐：S / A 级白板适配</option>
+                <option value="S">仅 S 级最佳线稿</option>
+                <option value="">显示全部风格</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="styleGrid" class="style-grid"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: 分镜与配图 ==================== -->
+    <section id="tab-storyboard" class="panel">
+      <!-- 项目空状态 -->
+      <div id="sbEmptyState" class="empty-card">
+        <div class="empty-emoji">🎨</div>
+        <h3>还没有打开任何项目</h3>
+        <p class="muted">你可以在右上角切换已有项目，或回到第 1 步创建新项目。</p>
+        <button class="btn primary" id="sbGoSetupBtn">去新建项目</button>
+      </div>
+
+      <div id="sbContent" class="hidden">
+        <!-- 顶部汇总条 -->
+        <div class="card sb-header-card">
+          <div class="sb-header-top">
+            <div>
+              <div class="sb-title-row">
+                <h2 id="sbProjectTitle">项目标题</h2>
+                <span class="chip" id="sbStyleChip">FB-001</span>
+              </div>
+              <div class="sb-stats" id="sbStatsBar"></div>
+            </div>
+            <div class="toolbar-actions">
+              <select id="sbProviderOverride" title="临时覆盖生图后端">
+                <option value="">沿用项目默认后端</option>
+                <option value="agy">Antigravity CLI (agy)</option>
+                <option value="claude-svg">Claude CLI (SVG 矢量)</option>
+                <option value="gemini">Gemini API</option>
+                <option value="openai">OpenAI / 兼容接口</option>
+                <option value="comfyui">本地 ComfyUI</option>
+              </select>
+              <button id="btnGenAllImages" class="btn primary">补齐缺失配图</button>
+              <button id="btnAutoAnnotateAll" class="btn">自动分区标注</button>
+              <button id="btnGoExport" class="btn soft-accent">下一步：渲染导出 →</button>
+            </div>
+          </div>
+
+          <!-- 整片配音试听栏（有音频时自动显示） -->
+          <div id="sbAudioBar" class="audio-bar hidden">
+            <span class="audio-label">🔊 全片口播配音试听</span>
+            <audio id="sbAudioPlayer" controls preload="metadata"></audio>
+          </div>
+        </div>
+
+        <!-- 分镜列表 -->
+        <div id="sceneList" class="scene-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: 区域微调与预览 ==================== -->
+    <section id="tab-editor" class="panel editor-panel">
+      <div class="editor-topbar">
+        <div class="ed-nav-group">
+          <button id="edPrevBtn" class="btn sm">‹ 上一幕</button>
+          <select id="edSceneSel"></select>
+          <button id="edNextBtn" class="btn sm">下一幕 ›</button>
+        </div>
+
+        <label class="inline-check"><input type="checkbox" id="edOverlayToggle" checked> 显示选框</label>
+        <span class="ed-tip muted">空白处拖动画新框 · 方向键微调 · Space 播放 · ⌘S 保存</span>
+        <span class="spacer"></span>
+        <span id="edDirtyFlag" class="dirty-flag"></span>
+
+        <div class="ed-act-group">
+          <button id="edAutoBtn" class="btn sm">自动重分</button>
+          <button id="edSaveBtn" class="btn primary sm">保存标注</button>
+          <button id="edRenderOneBtn" class="btn soft-accent sm">渲染本幕</button>
+        </div>
+      </div>
+
+      <div class="editor-body">
+        <div class="stage-wrap">
+          <canvas id="edCanvas"></canvas>
+          <div id="edEmptyHint" class="empty-hint">请先在右上角选择一个项目，并完成当前分幕的配图。</div>
+        </div>
+
+        <aside class="editor-side">
+          <div class="side-head">
+            <h3>绘制顺序 <span id="edElemCount" class="muted"></span></h3>
+            <button id="edEvenTimeBtn" class="link-btn" title="按顺序均匀分配本幕绘制时间">均分时间</button>
+          </div>
+          <p class="muted tiny">上下拖动可调顺序；画布上可拖框移动、拖角缩放</p>
+          <ul id="edElemList" class="elist"></ul>
+
+          <div class="row-2 compact">
+            <button id="edAddBtn" class="btn sm">＋ 新增框</button>
+            <button id="edDelBtn" class="btn danger sm">删除选中</button>
+          </div>
+
+          <div class="side-divider"></div>
+
+          <h3>选中区域属性</h3>
+          <div class="prop-grid">
+            <label>名称</label><input type="text" id="f_label">
+            <label>位置</label>
+            <div class="pair-input">
+              <input type="number" id="f_x" min="0" title="X 坐标" placeholder="X">
+              <input type="number" id="f_y" min="0" title="Y 坐标" placeholder="Y">
+            </div>
+            <label>尺寸</label>
+            <div class="pair-input">
+              <input type="number" id="f_w" min="10" title="宽度" placeholder="宽">
+              <input type="number" id="f_h" min="10" title="高度" placeholder="高">
+            </div>
+            <label>绘制方向</label>
+            <select id="f_dir">
+              <option value="top_to_bottom">自上而下</option>
+              <option value="left_to_right">从左到右</option>
+              <option value="bottom_to_top">自下而上</option>
+              <option value="right_to_left">从右到左</option>
+            </select>
+            <label>时间(ms)</label>
+            <div class="pair-input">
+              <input type="number" id="f_start" min="0" step="100" title="开始毫秒">
+              <input type="number" id="f_end" min="100" step="100" title="结束毫秒">
+            </div>
+            <label>时长(ms)</label><input type="number" id="f_dur" disabled>
+          </div>
+
+          <h3>关联字幕</h3>
+          <textarea id="f_sub" rows="3" placeholder="对应口播字幕…"></textarea>
+
+          <div id="edSceneVideoBox" class="scene-video-box hidden">
+            <h3>本幕已渲染预览</h3>
+            <video id="edSceneVideo" controls></video>
+          </div>
+        </aside>
+      </div>
+
+      <div class="editor-controls">
+        <button id="edPlayBtn" class="btn sm play-btn" title="播放/暂停 (Space)">▶ 预览</button>
+        <input type="range" id="edTimeline" min="0" max="1000" value="0">
+        <span id="edTimeLabel" class="time-label">0.00s / 0.00s</span>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: 渲染与合成导出 ==================== -->
+    <section id="tab-export" class="panel">
+      <div class="export-grid">
+        <!-- 左侧：场景化一键预设 + 折叠精细参数 -->
+        <div class="card">
+          <div class="card-head">
+            <h2>选择绘制质感并导出</h2>
+            <p class="muted">先选一个最符合你内容类型的预设，点一次即可完成渲染与合成</p>
+          </div>
+
+          <div class="stack">
+            <!-- 4 张场景预设卡片 -->
+            <div class="preset-grid" id="renderPresetGrid">
+              <button type="button" class="preset-card" data-preset="explainer">
+                <div class="preset-top">
+                  <span class="preset-ico">🎓</span>
+                  <span class="preset-tag">科普推荐</span>
+                </div>
+                <div class="preset-name">科普板书 · 逐条书写</div>
+                <div class="preset-desc">像打字/板书般逐行清晰落笔，自带清晰硬字幕</div>
+              </button>
+
+              <button type="button" class="preset-card active" data-preset="picturebook">
+                <div class="preset-top">
+                  <span class="preset-ico">📖</span>
+                  <span class="preset-tag">绘本推荐</span>
+                </div>
+                <div class="preset-name">儿童绘本 · 铅笔水彩</div>
+                <div class="preset-desc">先干净铅笔线稿，再 35° 斜向水彩自然上色</div>
+              </button>
+
+              <button type="button" class="preset-card" data-preset="comic">
+                <div class="preset-top">
+                  <span class="preset-ico">🗯️</span>
+                  <span class="preset-tag">漫画分镜</span>
+                </div>
+                <div class="preset-name">漫画分镜 · 细线针管笔</div>
+                <div class="preset-desc">利落针管笔勾线 + 轻快上色与纸笔音效</div>
+              </button>
+
+              <button type="button" class="preset-card" data-preset="minimal">
+                <div class="preset-top">
+                  <span class="preset-ico">✨</span>
+                  <span class="preset-tag">极简清爽</span>
+                </div>
+                <div class="preset-name">极简纯手绘 · 无手直绘</div>
+                <div class="preset-desc">沿笔迹直接落原色，不遮挡画面细节</div>
+              </button>
+            </div>
+
+            <!-- 3 个最常用开关直露 -->
+            <div class="quick-toggles">
+              <label class="inline-check"><input type="checkbox" id="exBurnSub"> 烧录底部中文字幕</label>
+              <label class="inline-check"><input type="checkbox" id="exPenSfx" checked> 同步纸笔沙沙音效</label>
+              <label class="inline-check"><input type="checkbox" id="exHandFlip"> 左手执笔</label>
+            </div>
+
+            <!-- 折叠精细参数（不再首屏轰炸 14 个数字框） -->
+            <details class="adv-box" id="exportAdvDetails">
+              <summary>精细调节画笔、角度、分辨率与配乐</summary>
+              <div class="adv-inner stack">
+                <label class="field">
+                  <span class="field-label">绘制节奏风格</span>
+                  <select id="exDrawStyle">
+                    <option value="line-by-line">科普板书 / 逐条书写（像打字写字一样一行一行写出）</option>
+                    <option value="sketch-color" selected>绘本 / 漫画双阶段（先干净线稿 → 再斜向水彩上色）</option>
+                    <option value="stroke-direct">简笔画逐笔直绘（沿笔迹直接落原色）</option>
+                  </select>
+                </label>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">画笔与手样式</span>
+                    <select id="exHandPreset">
+                      <option value="pencil" selected>手握木质铅笔</option>
+                      <option value="fineliner">手握细线针管笔</option>
+                      <option value="procedural">极简无手记号笔</option>
+                      <option value="none">隐藏画笔</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">涂色扫描角度</span>
+                    <select id="exWipeAngle">
+                      <option value="35" selected>35° 斜向排线（推荐）</option>
+                      <option value="45">45° 对角线斜扫</option>
+                      <option value="0">0° 从左到右</option>
+                      <option value="90">90° 自上而下</option>
+                      <option value="145">145° 右上向左下</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="row-3">
+                  <label class="field">
+                    <span class="field-label">握笔角度 (°)</span>
+                    <input type="number" id="exHandAngle" value="8" min="-45" max="45" step="5">
+                  </label>
+                  <label class="field">
+                    <span class="field-label">手部缩放</span>
+                    <input type="number" id="exHandScale" value="0.62" min="0.4" max="1.4" step="0.05">
+                  </label>
+                  <label class="field">
+                    <span class="field-label">手腕微摆 (°)</span>
+                    <input type="number" id="exHandSway" value="6" min="0" max="15" step="1">
+                  </label>
+                </div>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">输出帧率</span>
+                    <select id="exFps">
+                      <option value="24" selected>24 fps（快速推荐）</option>
+                      <option value="30">30 fps（标准流畅）</option>
+                      <option value="60">60 fps（极丝滑）</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">画面长边分辨率</span>
+                    <select id="exCapEdge">
+                      <option value="960">960 px（快预览）</option>
+                      <option value="1080" selected>1080 px（推荐）</option>
+                      <option value="1280">1280 px（720p）</option>
+                      <option value="1920">1920 px（1080p）</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">起笔笔迹路径</span>
+                    <select id="exInkPath">
+                      <option value="grid" selected>网格墨迹流（快）</option>
+                      <option value="skeleton">骨架像素追踪（顺滑）</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">添彩上色方式</span>
+                    <select id="exColorFill">
+                      <option value="contour-wipe" selected>轮廓斜向排线涂色</option>
+                      <option value="brush">沿笔迹圆刷填充</option>
+                    </select>
+                  </label>
+                </div>
+
+                <div class="row-2">
+                  <label class="field">
+                    <span class="field-label">画布底色策略</span>
+                    <select id="exCanvasHex">
+                      <option value="auto" selected>自动取原图纸色</option>
+                      <option value="#F6F1E3">暖米黄纸 (#F6F1E3)</option>
+                      <option value="#FFFFFF">纯白白板 (#FFFFFF)</option>
+                    </select>
+                  </label>
+                  <label class="field">
+                    <span class="field-label">分幕转场</span>
+                    <select id="exTransition">
+                      <option value="fade" selected>微淡入淡出（推荐）</option>
+                      <option value="cut">直接硬切</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field">
+                  <span class="field-label">背景音乐本机路径（可选）</span>
+                  <input type="text" id="exBgmPath" placeholder="留空不加 BGM，例如 /path/to/bgm.mp3">
+                </label>
+
+                <div class="row-2 compact">
+                  <button type="button" id="btnRenderAll" class="btn sm">仅渲染各幕动画</button>
+                  <button type="button" id="btnComposeFinal" class="btn sm">仅重新合成音视频</button>
+                </div>
+              </div>
+            </details>
+
+            <!-- 唯一清晰主操作 -->
+            <button id="btnRenderAndCompose" class="btn primary lg full">🎬 一键渲染并合成最终成片</button>
+            <button id="btnRunRemaining" class="btn soft full">⚡ 如有未生成图片，自动补齐并出片</button>
+          </div>
+        </div>
+
+        <!-- 右侧：成片影院预览区 -->
+        <div class="card player-card">
+          <div class="player-head">
+            <div>
+              <h2>成片预览与下载</h2>
+              <p class="muted" id="exportProjectInfo">选择或创建项目后即可在此观看最终成片</p>
+            </div>
+            <a id="downloadFinalBtn" class="btn primary hidden" download>⬇ 下载 MP4</a>
+          </div>
+          <div id="finalVideoWrap" class="final-video-wrap">
+            <video id="finalVideoPlayer" controls class="hidden"></video>
+            <div id="finalVideoEmpty" class="empty-hint">
+              <div class="empty-emoji">🎬</div>
+              <div>暂无成片</div>
+              <div class="muted">在左侧选好预设，点击「一键渲染并合成最终成片」即可生成</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== 图片高清灯箱（支持风格图 & 分镜图） ==================== -->
+  <div id="lightboxModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="lightbox-card">
+      <div class="lightbox-head">
+        <div id="lightboxTitle" class="lightbox-title"></div>
+        <div class="lightbox-actions">
+          <button id="lbPrevBtn" class="btn sm hidden">‹ 上一幕</button>
+          <button id="lbNextBtn" class="btn sm hidden">下一幕 ›</button>
+          <button id="lbCloseBtn" class="icon-btn sm" title="关闭 (Esc)">✕</button>
+        </div>
+      </div>
+      <div class="lightbox-body">
+        <img id="lightboxImg" src="" alt="">
+        <video id="lightboxVideo" controls class="hidden"></video>
+      </div>
+      <div id="lightboxCaption" class="lightbox-caption"></div>
+    </div>
+  </div>
+
+  <!-- ==================== 全局模型 / CLI / API Key 配置弹窗 ==================== -->
+  <div id="settingsModal" class="modal-backdrop hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-head">
+        <div>
+          <h2>⚙️ 模型、CLI 与声音配置</h2>
+          <p class="muted">保存后直接写入 <code>.env</code> 并立即热生效，无需重启服务</p>
+        </div>
+        <button id="closeSettingsBtn" class="icon-btn sm" title="关闭 (Esc)">✕</button>
+      </div>
+
+      <div id="providerStatusBar" class="status-pills"></div>
+
+      <div class="modal-body stack">
+        <div class="cfg-section">
+          <h3>1. 免 Key 本地 CLI 工具</h3>
+          <div class="row-2">
+            <label class="field">
+              <span class="field-label">默认生图后端</span>
+              <select id="cfgImageProvider">
+                <option value="agy">Antigravity CLI (agy)</option>
+                <option value="claude-svg">Claude CLI (矢量手绘 SVG)</option>
+                <option value="gemini">Gemini API</option>
+                <option value="openai">OpenAI / 兼容接口</option>
+                <option value="comfyui">本地 ComfyUI</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">默认看图理解 / 标注 VLM</span>
+              <select id="cfgVlmProvider">
+                <option value="auto">自动探测（API Key 优先 → agy → claude）</option>
+                <option value="agy">Antigravity CLI (agy)</option>
+                <option value="claude">Claude CLI (claude)</option>
+                <option value="gemini">Gemini API</option>
+                <option value="openai">OpenAI / 兼容接口</option>
+              </select>
+            </label>
+          </div>
+          <div class="row-2">
+            <label class="field">
+              <span class="field-label">Antigravity CLI (`agy`) 路径（留空自动查找）</span>
+              <div class="inline-input-btn">
+                <input type="text" id="cfgAgyPath" placeholder="例如 ~/.local/bin/agy">
+                <button type="button" class="btn sm btn-test-prov" data-prov="agy">检测</button>
+              </div>
+            </label>
+            <label class="field">
+              <span class="field-label">Claude CLI (`claude`) 路径（留空自动查找）</span>
+              <div class="inline-input-btn">
+                <input type="text" id="cfgClaudePath" placeholder="例如 ~/.local/bin/claude">
+                <button type="button" class="btn sm btn-test-prov" data-prov="claude">检测</button>
+              </div>
+            </label>
+          </div>
+        </div>
+
+        <div class="cfg-section">
+          <h3>2. 生图 API Key 与本地 ComfyUI</h3>
+          <div class="row-3">
+            <label class="field">
+              <span class="field-label">Gemini API Key</span>
+              <input type="password" id="cfgGeminiKey" placeholder="AIza...">
+            </label>
+            <label class="field">
+              <span class="field-label">Gemini 生图模型</span>
+              <input type="text" id="cfgGeminiModel" placeholder="gemini-2.0-flash-exp-image-generation">
+            </label>
+            <label class="field">
+              <span class="field-label">Gemini Base URL</span>
+              <div class="inline-input-btn">
+                <input type="text" id="cfgGeminiBase">
+                <button type="button" class="btn sm btn-test-prov" data-prov="gemini">测通</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="row-3">
+            <label class="field">
+              <span class="field-label">OpenAI / 中转 API Key</span>
+              <input type="password" id="cfgOpenaiKey" placeholder="sk-...">
+            </label>
+            <label class="field">
+              <span class="field-label">OpenAI 生图模型</span>
+              <input type="text" id="cfgOpenaiModel" placeholder="gpt-image-1">
+            </label>
+            <label class="field">
+              <span class="field-label">OpenAI Base URL</span>
+              <div class="inline-input-btn">
+                <input type="text" id="cfgOpenaiBase">
+                <button type="button" class="btn sm btn-test-prov" data-prov="openai">测通</button>
+              </div>
+            </label>
+          </div>
+
+          <div class="row-2">
+            <label class="field">
+              <span class="field-label">本地 ComfyUI 地址</span>
+              <div class="inline-input-btn">
+                <input type="text" id="cfgComfyUrl" placeholder="http://127.0.0.1:8188">
+                <button type="button" class="btn sm btn-test-prov" data-prov="comfyui">测通</button>
+              </div>
+            </label>
+            <label class="field">
+              <span class="field-label">ComfyUI 自定义 Workflow JSON（可选）</span>
+              <input type="text" id="cfgComfyWf" placeholder="留空使用内置标准模板">
+            </label>
+          </div>
+        </div>
+
+        <div class="cfg-section">
+          <h3>3. 独立视觉理解 VLM & 配音厂商（可选）</h3>
+          <div class="row-3">
+            <label class="field">
+              <span class="field-label">VLM / LLM API Key</span>
+              <input type="password" id="cfgLlmKey" placeholder="留空自动复用 Gemini 或 CLI">
+            </label>
+            <label class="field">
+              <span class="field-label">VLM Base URL</span>
+              <input type="text" id="cfgLlmBase" placeholder="https://api.openai.com/v1">
+            </label>
+            <label class="field">
+              <span class="field-label">VLM 模型名</span>
+              <input type="text" id="cfgLlmModel" placeholder="gpt-4o-mini">
+            </label>
+          </div>
+          <div class="row-3">
+            <label class="field">
+              <span class="field-label">默认声音厂商</span>
+              <select id="cfgTtsProvider">
+                <option value="edge">Edge-TTS（免费）</option>
+                <option value="openai">OpenAI / 兼容语音</option>
+                <option value="elevenlabs">ElevenLabs</option>
+                <option value="minimax">MiniMax Speech</option>
+                <option value="http">自定义 HTTP 网关</option>
+                <option value="none">无配音</option>
+              </select>
+            </label>
+            <label class="field">
+              <span class="field-label">ElevenLabs Key（可选）</span>
+              <input type="password" id="cfgElevenKey" placeholder="xi-...">
+            </label>
+            <label class="field">
+              <span class="field-label">MiniMax Key / GroupID（可选）</span>
+              <div class="pair-input">
+                <input type="password" id="cfgMinimaxKey" placeholder="API Key">
+                <input type="text" id="cfgMinimaxGroup" placeholder="Group ID">
+              </div>
+            </label>
+          </div>
+          <div class="row-2">
+            <label class="field">
+              <span class="field-label">自定义 HTTP 语音网关 URL（可选）</span>
+              <input type="text" id="cfgTtsHttpUrl" placeholder="http://127.0.0.1:9000/tts">
+            </label>
+            <label class="field">
+              <span class="field-label">角色音色映射 JSON（可选）</span>
+              <input type="text" id="cfgTtsVoiceMap" placeholder='{"narrator":"zh-CN-XiaoxiaoNeural","child":"zh-CN-XiaoyiNeural"}'>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <div class="modal-foot">
+        <span id="settingsTestMsg" class="muted"></span>
+        <div class="action-row">
+          <button id="cancelSettingsBtn" class="btn">取消</button>
+          <button id="saveSettingsBtn" class="btn primary">保存配置（立即生效）</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+  <script src="/static/app.js?v=7"></script>
+</body>
+</html>
